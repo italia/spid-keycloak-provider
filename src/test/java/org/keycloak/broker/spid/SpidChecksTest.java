@@ -2,11 +2,14 @@ package org.keycloak.broker.spid;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.keycloak.dom.saml.v2.protocol.AuthnContextComparisonType;
 import org.w3c.dom.Element;
 import org.xml.sax.InputSource;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -76,15 +79,89 @@ class SpidChecksTest {
         assertNull(spidChecks.validateGrantedAttributeAuthority(parseResponseElement(extensionsXml)));
     }
 
+    @Test
+    void verifySpidResponse_shouldPassWhenLevelIsEqualAndComparisonIsMinimum() throws Exception {
+        assertNull(verifyResponseLevel(AuthnContextComparisonType.MINIMUM, "SpidL2", "SpidL2"));
+    }
+
+    @Test
+    void verifySpidResponse_shouldPassWhenLevelIsHigherAndComparisonIsBetter() throws Exception {
+        assertNull(verifyResponseLevel(AuthnContextComparisonType.BETTER, "SpidL1", "SpidL2"));
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenLevelIsEqualAndComparisonIsBetter() throws Exception {
+        assertEquals(
+            "SpidSamlCheck_nr95",
+            verifyResponseLevel(AuthnContextComparisonType.BETTER, "SpidL2", "SpidL2")
+        );
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenLevelIsLowerAndComparisonIsBetter() throws Exception {
+        assertEquals(
+            "SpidSamlCheck_nr94",
+            verifyResponseLevel(AuthnContextComparisonType.BETTER, "SpidL2", "SpidL1")
+        );
+    }
+
+    private String verifyResponseLevel(AuthnContextComparisonType comparison,
+                                       String requestedLevel, String responseLevel) throws Exception {
+        String idpEntityId = "https://idp.example.it";
+        String destination = "https://sp.example.it/auth/realms/test/broker/spid/endpoint";
+        String requestId = "_request";
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        String entityFormat = "urn:oasis:names:tc:SAML:2.0:nameid-format:entity";
+
+        SpidIdentityProviderConfig config = new SpidIdentityProviderConfig();
+        config.setAuthnContextComparisonType(comparison);
+        config.setAuthnContextClassRefs("[\"https://www.spid.gov.it/" + requestedLevel + "\"]");
+
+        String assertionXml = "<saml:Assertion ID=\"_assertion\" IssueInstant=\"" + now + "\">"
+            + "<saml:Issuer Format=\"" + entityFormat + "\">" + idpEntityId + "</saml:Issuer>"
+            + "<saml:Subject>"
+            + "<saml:NameID Format=\"urn:oasis:names:tc:SAML:2.0:nameid-format:transient\""
+            + " NameQualifier=\"" + idpEntityId + "\">_name</saml:NameID>"
+            + "<saml:SubjectConfirmation Method=\"urn:oasis:names:tc:SAML:2.0:cm:bearer\">"
+            + "<saml:SubjectConfirmationData InResponseTo=\"" + requestId + "\""
+            + " NotOnOrAfter=\"" + now.plus(5, ChronoUnit.MINUTES) + "\" Recipient=\"" + destination + "\"/>"
+            + "</saml:SubjectConfirmation>"
+            + "</saml:Subject>"
+            + "<saml:Conditions NotBefore=\"" + now + "\" NotOnOrAfter=\"" + now.plus(5, ChronoUnit.MINUTES) + "\">"
+            + "<saml:AudienceRestriction><saml:Audience>https://sp.example.it</saml:Audience></saml:AudienceRestriction>"
+            + "</saml:Conditions>"
+            + "<saml:AuthnStatement AuthnInstant=\"" + now + "\">"
+            + "<saml:AuthnContext><saml:AuthnContextClassRef>https://www.spid.gov.it/" + responseLevel
+            + "</saml:AuthnContextClassRef></saml:AuthnContext>"
+            + "</saml:AuthnStatement>"
+            + "</saml:Assertion>";
+        String responseXml = "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\""
+            + " xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\""
+            + " ID=\"_response\" IssueInstant=\"" + now + "\" InResponseTo=\"" + requestId + "\""
+            + " Destination=\"" + destination + "\">"
+            + "<saml:Issuer Format=\"" + entityFormat + "\">" + idpEntityId + "</saml:Issuer>"
+            + assertionXml
+            + "</samlp:Response>";
+
+        Element responseElement = parse(responseXml);
+        Element assertionElement = (Element) responseElement
+            .getElementsByTagNameNS("urn:oasis:names:tc:SAML:2.0:assertion", "Assertion").item(0);
+        return new SpidChecks(config)
+            .verifySpidResponse(responseElement, assertionElement, requestId, now.toString(), idpEntityId);
+    }
+
     private Element parseResponseElement(String responseChildrenXml) throws Exception {
         String responseXml = "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\">"
             + responseChildrenXml
             + "</samlp:Response>";
+        return parse(responseXml);
+    }
 
+    private Element parse(String xml) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         return factory.newDocumentBuilder()
-            .parse(new InputSource(new StringReader(responseXml)))
+            .parse(new InputSource(new StringReader(xml)))
             .getDocumentElement();
     }
 }
