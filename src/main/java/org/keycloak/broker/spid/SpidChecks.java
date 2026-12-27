@@ -461,7 +461,7 @@ public class SpidChecks {
                 return getSpidLevelAssertion(spidLevelResponse);
             }
         } else if (config.getAuthnContextComparisonType().equals(AuthnContextComparisonType.BETTER)) {
-            if (!responseSpidLevel.equals(config.getAuthnContextClassRefs())) {
+            if (spidLevelResponse <= spidLevelRequest) {
                 return getSpidLevelAssertion(spidLevelResponse);
             }
         }
