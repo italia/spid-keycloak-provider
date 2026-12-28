@@ -79,6 +79,7 @@ import java.util.stream.StreamSupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -177,6 +178,19 @@ public class SpidSpMetadataResourceProviderTest {
         Response response = invitationResourceProvider.get();
         assertEquals(200, response.getStatus());
         assertMetaData(response.getEntity().toString(), "/metadata/expected_metadata_private_SP.xml");
+    }
+
+    @Test
+    void get_withoutAttributeConsumingServiceName_shouldUseRealmDisplayName() {
+        Map<String, String> config = mockPublicSPConfig();
+        config.remove(SAMLIdentityProviderConfig.ATTRIBUTE_CONSUMING_SERVICE_NAME);
+        when(realm.getDisplayName()).thenReturn("SPID Realm, Comune");
+        mockSPIDProviders(config, "idp1");
+
+        Response response = invitationResourceProvider.get();
+        assertEquals(200, response.getStatus());
+        assertTrue(response.getEntity().toString().contains("<md:ServiceName xml:lang=\"en\">SPID Realm, Comune</md:ServiceName>"),
+            "The AttributeConsumingService must have a ServiceName");
     }
 
     private Map<String, String> mockPublicSPConfig() {
