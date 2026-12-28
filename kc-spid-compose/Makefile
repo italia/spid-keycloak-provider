@@ -4,6 +4,8 @@ SPID_KC_VERSION := $(shell sed -n 's:.*<keycloak.version>\(.*\)</keycloak.versio
 NOW := $(shell date +"%Y%m%d_%H%M%S")
 CONFIGURATION_CLIENT_IMAGE := ghcr.io/polifr/keycloak-spid-provider-configuration-client
 CONFIGURATION_CLIENT_VERSION := latest
+# Set to false to skip the IdP of validator.spid.gov.it, whose metadata is downloaded during the setup
+CREATE_SPID_VALIDATOR_IDP ?= true
 SPID_SP_TEST_IMAGE := italia/spid-sp-test
 SPID_SP_TEST_VERSION := 0.9.0-KC
 
@@ -100,6 +102,7 @@ run-configuration-client:
 		--entrypoint cp $(CONFIGURATION_CLIENT_IMAGE):$(CONFIGURATION_CLIENT_VERSION) /usr/src/app/.env-example /opt/mount/.env-example
 	cat ${PWD}/configuration-client/.env-example \
 		| sed 's,createSpidSpTestIdP = false,createSpidSpTestIdP = true,g' \
+		| sed 's,createSpidValidatorIdP = true,createSpidValidatorIdP = $(CREATE_SPID_VALIDATOR_IDP),g' \
 		| sed 's,https://yourdomain.com/spid-sp-test.xml,https://spid-nginx:443/spid-sp-test.xml,g' \
 		> ${PWD}/configuration-client/.env
 	docker run \

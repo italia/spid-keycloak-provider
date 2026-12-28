@@ -82,6 +82,9 @@ jobs:
 
       - name: Run kc-spid-compose tests
         working-directory: kc-spid-compose
+        env:
+          # The tests only log in through spid-sp-test: do not fail when validator.spid.gov.it is down
+          CREATE_SPID_VALIDATOR_IDP: "false"
         run: |
           make compose-${{ matrix.db }} _sleep run-configuration-client test-responses
 
