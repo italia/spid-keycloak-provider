@@ -216,12 +216,30 @@ public class SpidGeneratedRsaKeyProviderFactory implements KeyProviderFactory {
     private String getCertificateSubject(String commonName, String organizationName, String entityId, String ipaCode, String country, String locality) {
         return String.format(
             "CN=%s, O=%s, 2.5.4.83=%s, 2.5.4.97=PA:IT-%s, C=%s, L=%s",
-            commonName.replace(",", "\\,").trim(),
-            organizationName.replace(",", "\\,").trim(),
-            entityId.replace(",", "\\,").trim(),
-            ipaCode.replace(",", "\\,").trim(),
-            country.replace(",", "\\,").trim(),
-            locality.replace(",", "\\,").trim()
+            escapeAttributeValue(commonName),
+            escapeAttributeValue(organizationName),
+            escapeAttributeValue(entityId),
+            escapeAttributeValue(ipaCode),
+            escapeAttributeValue(country),
+            escapeAttributeValue(locality)
         );
+    }
+
+    /**
+     * Escapes the characters with a special meaning in a distinguished name (RFC 4514),
+     * so that values such as {@code Istituto "Dante Alighieri"} or {@code A+B S.r.l.}
+     * are kept as they are in the certificate subject.
+     */
+    private static String escapeAttributeValue(String value) {
+        String trimmed = value.trim();
+        StringBuilder escaped = new StringBuilder(trimmed.length());
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (",+\"\\<>;=".indexOf(c) >= 0 || (i == 0 && c == '#')) {
+                escaped.append('\\');
+            }
+            escaped.append(c);
+        }
+        return escaped.toString();
     }
 }
