@@ -6,6 +6,7 @@ import org.keycloak.saml.common.exceptions.ConfigurationException;
 import org.keycloak.saml.common.util.StringUtil;
 import org.w3c.dom.Element;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -15,6 +16,7 @@ public class SpidBillingContactTypePrivateSP extends SpidBillingContactType {
     public static final String SPID_METADATA_INVOICING_EXTENSIONS_NS = "https://spid.gov.it/invoicing-extensions";
     /** Country code followed by the national number, up to 28 characters as in the invoicing schema. */
     private static final Pattern VAT_NUMBER = Pattern.compile("[A-Z]{2}[A-Za-z0-9]{1,28}");
+    private static final String DEFAULT_COUNTRY = "IT";
 
     public SpidBillingContactTypePrivateSP(final SpidIdentityProviderConfig config) throws ConfigurationException {
         super(config);
@@ -58,7 +60,10 @@ public class SpidBillingContactTypePrivateSP extends SpidBillingContactType {
         createElement("fpa:CAP", config.getBillingContactSiteZipCode()).ifPresent(headQuarters::appendChild);
         createElement("fpa:Comune", config.getBillingContactSiteCity()).ifPresent(headQuarters::appendChild);
         createElement("fpa:Provincia", config.getBillingContactSiteProvince()).ifPresent(headQuarters::appendChild);
-        createElement("fpa:Nazione", config.getBillingContactSiteCountry()).ifPresent(headQuarters::appendChild);
+        // Mandatory in the schema, which only accepts two uppercase letters
+        final String country = config.getBillingContactSiteCountry();
+        createElement("fpa:Nazione", StringUtil.isNullOrEmpty(country) ? DEFAULT_COUNTRY : country.toUpperCase(Locale.ROOT))
+            .ifPresent(headQuarters::appendChild);
         return headQuarters;
     }
 

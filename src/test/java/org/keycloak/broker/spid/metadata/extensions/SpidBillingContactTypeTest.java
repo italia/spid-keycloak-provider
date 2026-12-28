@@ -91,6 +91,28 @@ public class SpidBillingContactTypeTest {
         assertEquals(List.of("fpa:Anagrafica=Registry Name"), personalData());
     }
 
+    @Test
+    void createHeadQuarters_withoutCountry_shouldDefaultToItaly() throws ConfigurationException {
+        assertEquals("IT", headQuartersCountry(null));
+        assertEquals("IT", headQuartersCountry(""));
+    }
+
+    @Test
+    void createHeadQuarters_withLowercaseCountry_shouldWriteItUppercase() throws ConfigurationException {
+        assertEquals("IT", headQuartersCountry("it"));
+        assertEquals("DE", headQuartersCountry("de"));
+    }
+
+    private String headQuartersCountry(String configured) throws ConfigurationException {
+        stubFilledBillingContact(true);
+        when(config.getBillingContactSiteCountry()).thenReturn(configured);
+        Element headQuarters = new SpidBillingContactTypePrivateSP(config).createHeadQuarters(config);
+        // The country is the only field set, so the only child
+        assertEquals(1, headQuarters.getChildNodes().getLength());
+        assertEquals("fpa:Nazione", headQuarters.getFirstChild().getNodeName());
+        return headQuarters.getFirstChild().getTextContent();
+    }
+
     /** Children of fpa:DatiAnagrafici as "name=values", with the values of nested elements joined by "|". */
     private List<String> personalData() throws ConfigurationException {
         stubFilledBillingContact(true);
