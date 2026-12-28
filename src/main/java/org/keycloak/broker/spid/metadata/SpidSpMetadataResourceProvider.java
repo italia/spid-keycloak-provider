@@ -143,7 +143,7 @@ public class SpidSpMetadataResourceProvider implements RealmResourceProvider {
             String nameIDPolicyFormat = config.getNameIDPolicyFormat();
             int attributeConsumingServiceIndex = config.getAttributeConsumingServiceIndex() != null ? config.getAttributeConsumingServiceIndex(): 1;
             String attributeConsumingServiceName = config.getAttributeConsumingServiceName();
-            String[] attributeConsumingServiceNames = attributeConsumingServiceName != null ? attributeConsumingServiceName.split(","): null;
+            String[] attributeConsumingServiceNames = attributeConsumingServiceName != null && !attributeConsumingServiceName.isBlank() ? attributeConsumingServiceName.split(","): null;
 
             List<KeyDescriptorType> signingKeys = new LinkedList<>();
             List<KeyDescriptorType> encryptionKeys = new LinkedList<>();
@@ -189,6 +189,14 @@ public class SpidSpMetadataResourceProvider implements RealmResourceProvider {
                     attributeConsumingServiceNameElement.setValue(parsedName.length >= 2 ? parsedName[1]: attributeConsumingServiceNameStr);
                     attributeConsumingService.addServiceName(attributeConsumingServiceNameElement);
                 }
+            }
+            else
+            {
+                // The metadata schema requires at least one ServiceName: default to the realm name, as Keycloak does
+                String currentLocale = realm.getDefaultLocale() == null ? "en": realm.getDefaultLocale();
+                LocalizedNameType attributeConsumingServiceNameElement = new LocalizedNameType(currentLocale);
+                attributeConsumingServiceNameElement.setValue(realm.getDisplayName() != null ? realm.getDisplayName(): realm.getName());
+                attributeConsumingService.addServiceName(attributeConsumingServiceNameElement);
             }
     
             // Look for the SP descriptor and add the attribute consuming service
