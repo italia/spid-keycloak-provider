@@ -6,7 +6,8 @@ services:
     container_name: "spid-nginx"
     ports:
       - 80:80 # Standard http
-      - 443:443 # Standard https
+      # Loopback only: GitHub runners may already use port 443 on another loopback address
+      - 127.0.0.1:443:443 # Standard https
     volumes:
       - ./tests/spid-sp-test.xml:/usr/share/nginx/html/spid-sp-test.xml:ro
       - ./certificates/nginx.crt:/etc/ssl/certs/nginx.crt:ro
