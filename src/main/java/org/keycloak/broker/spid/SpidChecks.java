@@ -117,9 +117,7 @@ public class SpidChecks {
                 return "SpidSamlCheck_nr14";
             }
             // 15: IssueInstant attribute following the instant of receipt
-            XMLGregorianCalendar requestFutureIssueInstantTime = (XMLGregorianCalendar) requestIssueInstantTime.clone();
-            requestFutureIssueInstantTime.add(DatatypeFactory.newInstance().newDuration(true, 0, 0, 0, 0, 3, 0));
-            if (responseIssueInstantTime.compare(requestFutureIssueInstantTime) == DatatypeConstants.GREATER) {
+            if (responseIssueInstantTime.compare(latestAcceptedIssueInstant()) == DatatypeConstants.GREATER) {
                 return "SpidSamlCheck_nr15";
             }
         } catch (DatatypeConfigurationException e) {
@@ -167,10 +165,8 @@ public class SpidChecks {
             if (assertionIssueInstantTime.compare(requestIssueInstantTime) == DatatypeConstants.LESSER) {
                 return "SpidSamlCheck_nr39";
             }
-            // 40: IssueInstant attribute of the Assertion following the IssueInstant of the Request
-            XMLGregorianCalendar requestFutureIssueInstantTime = (XMLGregorianCalendar) requestIssueInstantTime.clone();
-            requestFutureIssueInstantTime.add(DatatypeFactory.newInstance().newDuration(true, 0, 0, 0, 0, 3, 0));
-            if (assertionIssueInstantTime.compare(requestFutureIssueInstantTime) == DatatypeConstants.GREATER) {
+            // 40: IssueInstant attribute of the Assertion following the instant of receipt
+            if (assertionIssueInstantTime.compare(latestAcceptedIssueInstant()) == DatatypeConstants.GREATER) {
                 return "SpidSamlCheck_nr40";
             }
         } catch (DatatypeConfigurationException e) {
@@ -547,6 +543,17 @@ public class SpidChecks {
         }
 
         return null;
+    }
+
+    /**
+     * Latest IssueInstant accepted in a response received now. The time the user takes to log in
+     * at the IdP doesn't count; the 3 minutes only allow for an IdP clock that runs ahead.
+     */
+    private XMLGregorianCalendar latestAcceptedIssueInstant() throws DatatypeConfigurationException {
+        DatatypeFactory datatypeFactory = DatatypeFactory.newInstance();
+        XMLGregorianCalendar latest = datatypeFactory.newXMLGregorianCalendar(new GregorianCalendar());
+        latest.add(datatypeFactory.newDuration(true, 0, 0, 0, 0, 3, 0));
+        return latest;
     }
 
     private boolean hasNamedChild(Element element) {
