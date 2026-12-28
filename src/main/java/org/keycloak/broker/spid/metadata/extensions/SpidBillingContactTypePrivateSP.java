@@ -7,11 +7,14 @@ import org.keycloak.saml.common.util.StringUtil;
 import org.w3c.dom.Element;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 public class SpidBillingContactTypePrivateSP extends SpidBillingContactType {
     protected static final Logger logger = Logger.getLogger(SpidBillingContactTypePrivateSP.class);
     public static final String XMLNS_NS = "http://www.w3.org/2000/xmlns/";
     public static final String SPID_METADATA_INVOICING_EXTENSIONS_NS = "https://spid.gov.it/invoicing-extensions";
+    /** Country code followed by the national number, up to 28 characters as in the invoicing schema. */
+    private static final Pattern VAT_NUMBER = Pattern.compile("[A-Z]{2}[A-Za-z0-9]{1,28}");
 
     public SpidBillingContactTypePrivateSP(final SpidIdentityProviderConfig config) throws ConfigurationException {
         super(config);
@@ -25,14 +28,21 @@ public class SpidBillingContactTypePrivateSP extends SpidBillingContactType {
     protected Element createPersonalData(final SpidIdentityProviderConfig config) {
         final Element personalData = createElement("fpa:DatiAnagrafici");
 
-        final Element vatFiscalCode = createElement("fpa:IdFiscaleIVA");
-        if (StringUtil.isNullOrEmpty(config.getVatNumber()) || config.getVatNumber().length() < 13) {
-            logger.errorf("Invalid VAT number % ", config.getVatNumber());
+        // The schema needs at least one of the two, and neither can be empty
+        final String vatNumber = config.getVatNumber();
+        if (vatNumber != null && VAT_NUMBER.matcher(vatNumber).matches()) {
+            final Element vatFiscalCode = createElement("fpa:IdFiscaleIVA");
+            createElement("fpa:IdPaese", vatNumber.substring(0, 2)).ifPresent(vatFiscalCode::appendChild);
+            createElement("fpa:IdCodice", vatNumber.substring(2)).ifPresent(vatFiscalCode::appendChild);
+            personalData.appendChild(vatFiscalCode);
         } else {
-            createElement("fpa:IdPaese", config.getVatNumber().substring(0, 2)).ifPresent(vatFiscalCode::appendChild);
-            createElement("fpa:IdCodice", config.getVatNumber().substring(2, 13)).ifPresent(vatFiscalCode::appendChild);
+            if (!StringUtil.isNullOrEmpty(vatNumber)) {
+                logger.errorf("Invalid VAT number %s: it must start with the country code, e.g. IT01234567890", vatNumber);
+            } else if (StringUtil.isNullOrEmpty(config.getFiscalCode())) {
+                logger.error("The billing contact of a private SP needs a VAT number or a fiscal code");
+            }
+            createElement("fpa:CodiceFiscale", config.getFiscalCode()).ifPresent(personalData::appendChild);
         }
-        personalData.appendChild(vatFiscalCode);
 
         final Element registry = createElement("fpa:Anagrafica");
         createElement("fpa:Denominazione", config.getBillingContactRegistryName()).ifPresent(registry::appendChild);
