@@ -105,8 +105,55 @@ class SpidChecksTest {
         );
     }
 
+    @Test
+    void verifySpidResponse_shouldPassWhenLoginTakesMoreThanThreeMinutes() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        assertNull(verifyResponseInstants(now.minus(10, ChronoUnit.MINUTES), now, now));
+    }
+
+    @Test
+    void verifySpidResponse_shouldPassWhenIdpClockIsSlightlyAhead() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant ahead = now.plus(1, ChronoUnit.MINUTES);
+        assertNull(verifyResponseInstants(now, ahead, ahead));
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenResponseIsIssuedInTheFuture() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        assertEquals("SpidSamlCheck_nr15", verifyResponseInstants(now, now.plus(5, ChronoUnit.MINUTES), now));
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenAssertionIsIssuedInTheFuture() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        assertEquals("SpidSamlCheck_nr40", verifyResponseInstants(now, now, now.plus(5, ChronoUnit.MINUTES)));
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenIssuedBeforeTheRequest() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant before = now.minus(1, ChronoUnit.MINUTES);
+        assertEquals("SpidSamlCheck_nr14", verifyResponseInstants(now, before, now));
+        assertEquals("SpidSamlCheck_nr39", verifyResponseInstants(now, now, before));
+    }
+
     private String verifyResponseLevel(AuthnContextComparisonType comparison,
                                        String requestedLevel, String responseLevel) throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        return verifyResponse(comparison, requestedLevel, responseLevel, now, now, now);
+    }
+
+    private String verifyResponseInstants(Instant requestInstant, Instant responseInstant,
+                                          Instant assertionInstant) throws Exception {
+        return verifyResponse(AuthnContextComparisonType.MINIMUM, "SpidL2", "SpidL2",
+            requestInstant, responseInstant, assertionInstant);
+    }
+
+    private String verifyResponse(AuthnContextComparisonType comparison,
+                                  String requestedLevel, String responseLevel,
+                                  Instant requestInstant, Instant responseInstant,
+                                  Instant assertionInstant) throws Exception {
         String idpEntityId = "https://idp.example.it";
         String destination = "https://sp.example.it/auth/realms/test/broker/spid/endpoint";
         String requestId = "_request";
@@ -117,7 +164,7 @@ class SpidChecksTest {
         config.setAuthnContextComparisonType(comparison);
         config.setAuthnContextClassRefs("[\"https://www.spid.gov.it/" + requestedLevel + "\"]");
 
-        String assertionXml = "<saml:Assertion ID=\"_assertion\" IssueInstant=\"" + now + "\">"
+        String assertionXml = "<saml:Assertion ID=\"_assertion\" IssueInstant=\"" + assertionInstant + "\">"
             + "<saml:Issuer Format=\"" + entityFormat + "\">" + idpEntityId + "</saml:Issuer>"
             + "<saml:Subject>"
             + "<saml:NameID Format=\"urn:oasis:names:tc:SAML:2.0:nameid-format:transient\""
@@ -137,7 +184,7 @@ class SpidChecksTest {
             + "</saml:Assertion>";
         String responseXml = "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\""
             + " xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\""
-            + " ID=\"_response\" IssueInstant=\"" + now + "\" InResponseTo=\"" + requestId + "\""
+            + " ID=\"_response\" IssueInstant=\"" + responseInstant + "\" InResponseTo=\"" + requestId + "\""
             + " Destination=\"" + destination + "\">"
             + "<saml:Issuer Format=\"" + entityFormat + "\">" + idpEntityId + "</saml:Issuer>"
             + assertionXml
@@ -147,7 +194,7 @@ class SpidChecksTest {
         Element assertionElement = (Element) responseElement
             .getElementsByTagNameNS("urn:oasis:names:tc:SAML:2.0:assertion", "Assertion").item(0);
         return new SpidChecks(config)
-            .verifySpidResponse(responseElement, assertionElement, requestId, now.toString(), idpEntityId);
+            .verifySpidResponse(responseElement, assertionElement, requestId, requestInstant.toString(), idpEntityId);
     }
 
     private Element parseResponseElement(String responseChildrenXml) throws Exception {
