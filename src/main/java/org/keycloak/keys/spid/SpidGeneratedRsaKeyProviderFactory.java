@@ -3,7 +3,7 @@ package org.keycloak.keys.spid;
 import java.net.URL;
 import java.security.KeyPair;
 import java.security.PrivateKey;
-import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPrivateKey;
 
 import org.keycloak.Config;
@@ -107,6 +107,16 @@ public class SpidGeneratedRsaKeyProviderFactory implements KeyProviderFactory {
                 generateKeys(realm, model, size, commonName, organizationName, entityId, ipaCode, country, locality);
 
                 logger.debugv("Key size changed, generating new keys for {0}", realm.getName());
+            } else {
+                // Keep the key, but issue a new certificate when the fields of its subject change
+                X509Certificate certificate = PemUtils.decodeCertificate(model.get(Attributes.CERTIFICATE_KEY));
+                KeyPair keyPair = new KeyPair(certificate.getPublicKey(), privateKey);
+                X509Certificate updatedCertificate = createCertificate(realm, model, keyPair, commonName, organizationName, entityId, ipaCode, country, locality);
+                if (!updatedCertificate.getSubjectX500Principal().equals(certificate.getSubjectX500Principal())) {
+                    model.put(Attributes.CERTIFICATE_KEY, PemUtils.encodeCertificate(updatedCertificate));
+
+                    logger.debugv("Certificate subject changed, generating a new certificate for {0}", realm.getName());
+                }
             }
         }
     }
@@ -153,23 +163,23 @@ public class SpidGeneratedRsaKeyProviderFactory implements KeyProviderFactory {
             throw new ComponentValidationException("Failed to generate keys", t);
         }
 
-        generateCertificate(realm, model, keyPair, commonName, organizationName, entityId, ipaCode, country, locality);
+        X509Certificate certificate = createCertificate(realm, model, keyPair, commonName, organizationName, entityId, ipaCode, country, locality);
+        model.put(Attributes.CERTIFICATE_KEY, PemUtils.encodeCertificate(certificate));
     }
 
-    private void generateCertificate(RealmModel realm, ComponentModel model, KeyPair keyPair, String commonName, String organizationName, String entityId, String ipaCode, String country, String locality) {
+    private X509Certificate createCertificate(RealmModel realm, ComponentModel model, KeyPair keyPair, String commonName, String organizationName, String entityId, String ipaCode, String country, String locality) {
         try {
             Date validityStartDate = new Date(System.currentTimeMillis() - 100000);
             Calendar calendar = Calendar.getInstance();
             calendar.add(Calendar.YEAR, 10);
             String subject = getCertificateSubject(commonName, organizationName, entityId, ipaCode, country, locality);
-            Certificate certificate = CryptoIntegration.getProvider().getCertificateUtils().createServicesTestCertificate(
+            return CryptoIntegration.getProvider().getCertificateUtils().createServicesTestCertificate(
                 subject,
                 validityStartDate,
                 calendar.getTime(),
                 keyPair,
                 CERTIFICATE_POLICY_IDENTIFIERS
             );
-            model.put(Attributes.CERTIFICATE_KEY, PemUtils.encodeCertificate(certificate));
         } catch (Throwable t) {
             logger.warnf("Failed to generate certificate for key provider '%s' in realm '%s'. Details: %s", model.getName(), realm.getName(), t.getMessage());
             if (logger.isDebugEnabled()) {
