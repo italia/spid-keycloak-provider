@@ -111,7 +111,7 @@ public class SpidChecks {
 
         try {
             // 14: IssueInstant attribute prior to IssueInstant of the request
-            XMLGregorianCalendar requestIssueInstantTime = DatatypeFactory.newInstance().newXMLGregorianCalendar(requestIssueInstant);
+            XMLGregorianCalendar requestIssueInstantTime = earliestAcceptedIssueInstant(requestIssueInstant);
             XMLGregorianCalendar responseIssueInstantTime = DatatypeFactory.newInstance().newXMLGregorianCalendar(responseIssueInstantToValue);
             if (responseIssueInstantTime.compare(requestIssueInstantTime) == DatatypeConstants.LESSER) {
                 return "SpidSamlCheck_nr14";
@@ -160,7 +160,7 @@ public class SpidChecks {
         String responseAssertionIssueInstantToValue = assertionElement.getAttribute("IssueInstant");
         try {
             // 39: IssueInstant attribute of the Assertion prior to the IssueInstant of the Request
-            XMLGregorianCalendar requestIssueInstantTime = DatatypeFactory.newInstance().newXMLGregorianCalendar(requestIssueInstant);
+            XMLGregorianCalendar requestIssueInstantTime = earliestAcceptedIssueInstant(requestIssueInstant);
             XMLGregorianCalendar assertionIssueInstantTime = DatatypeFactory.newInstance().newXMLGregorianCalendar(responseAssertionIssueInstantToValue);
             if (assertionIssueInstantTime.compare(requestIssueInstantTime) == DatatypeConstants.LESSER) {
                 return "SpidSamlCheck_nr39";
@@ -543,6 +543,17 @@ public class SpidChecks {
         }
 
         return null;
+    }
+
+    /**
+     * Earliest IssueInstant accepted in the response to a request issued at the given instant.
+     * The allowed clock skew of the provider covers an IdP clock that runs behind.
+     */
+    private XMLGregorianCalendar earliestAcceptedIssueInstant(String requestIssueInstant) throws DatatypeConfigurationException {
+        DatatypeFactory datatypeFactory = DatatypeFactory.newInstance();
+        XMLGregorianCalendar earliest = datatypeFactory.newXMLGregorianCalendar(requestIssueInstant);
+        earliest.add(datatypeFactory.newDuration(-1000L * config.getAllowedClockSkew()));
+        return earliest;
     }
 
     /**
