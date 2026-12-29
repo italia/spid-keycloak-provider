@@ -138,22 +138,42 @@ class SpidChecksTest {
         assertEquals("SpidSamlCheck_nr39", verifyResponseInstants(now, now, before));
     }
 
+    @Test
+    void verifySpidResponse_shouldPassWhenIdpClockIsBehindWithinAllowedClockSkew() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant behind = now.minus(2, ChronoUnit.SECONDS);
+        assertNull(verifyResponseInstants(now, behind, behind, 5));
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenIssuedBeforeTheRequestBeyondAllowedClockSkew() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant before = now.minus(1, ChronoUnit.MINUTES);
+        assertEquals("SpidSamlCheck_nr14", verifyResponseInstants(now, before, now, 5));
+        assertEquals("SpidSamlCheck_nr39", verifyResponseInstants(now, now, before, 5));
+    }
+
     private String verifyResponseLevel(AuthnContextComparisonType comparison,
                                        String requestedLevel, String responseLevel) throws Exception {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        return verifyResponse(comparison, requestedLevel, responseLevel, now, now, now);
+        return verifyResponse(comparison, requestedLevel, responseLevel, now, now, now, 0);
     }
 
     private String verifyResponseInstants(Instant requestInstant, Instant responseInstant,
                                           Instant assertionInstant) throws Exception {
+        return verifyResponseInstants(requestInstant, responseInstant, assertionInstant, 0);
+    }
+
+    private String verifyResponseInstants(Instant requestInstant, Instant responseInstant,
+                                          Instant assertionInstant, int allowedClockSkew) throws Exception {
         return verifyResponse(AuthnContextComparisonType.MINIMUM, "SpidL2", "SpidL2",
-            requestInstant, responseInstant, assertionInstant);
+            requestInstant, responseInstant, assertionInstant, allowedClockSkew);
     }
 
     private String verifyResponse(AuthnContextComparisonType comparison,
                                   String requestedLevel, String responseLevel,
                                   Instant requestInstant, Instant responseInstant,
-                                  Instant assertionInstant) throws Exception {
+                                  Instant assertionInstant, int allowedClockSkew) throws Exception {
         String idpEntityId = "https://idp.example.it";
         String destination = "https://sp.example.it/auth/realms/test/broker/spid/endpoint";
         String requestId = "_request";
@@ -163,6 +183,7 @@ class SpidChecksTest {
         SpidIdentityProviderConfig config = new SpidIdentityProviderConfig();
         config.setAuthnContextComparisonType(comparison);
         config.setAuthnContextClassRefs("[\"https://www.spid.gov.it/" + requestedLevel + "\"]");
+        config.setAllowedClockSkew(allowedClockSkew);
 
         String assertionXml = "<saml:Assertion ID=\"_assertion\" IssueInstant=\"" + assertionInstant + "\">"
             + "<saml:Issuer Format=\"" + entityFormat + "\">" + idpEntityId + "</saml:Issuer>"
