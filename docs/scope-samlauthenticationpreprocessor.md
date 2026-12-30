@@ -27,6 +27,9 @@ absent.
 delegating to `SAMLIdentityProvider.performLogin()`. The preprocessor's
 `beforeSendingLoginRequest()` reads it via `authSession.getClientNote(SPID_FLOW_MARKER)`.
 
+The flag is removed as soon as the request has been built: the authentication session outlives it,
+and the user can go back and choose another identity provider within the same session.
+
 ### Logout flows
 
 Both browser-initiated and backchannel logout are covered:

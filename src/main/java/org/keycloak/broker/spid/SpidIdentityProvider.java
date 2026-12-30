@@ -27,6 +27,7 @@ import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserSessionModel;
 import org.keycloak.saml.validators.DestinationValidator;
+import org.keycloak.sessions.AuthenticationSessionModel;
 
 /**
  * SPID Identity Provider that extends the standard SAML Identity Provider
@@ -69,8 +70,15 @@ public class SpidIdentityProvider extends SAMLIdentityProvider {
 
     @Override
     public Response performLogin(AuthenticationRequest request) {
-        request.getAuthenticationSession().setClientNote(SPID_FLOW_MARKER, "true");
-        return super.performLogin(request);
+        AuthenticationSessionModel authSession = request.getAuthenticationSession();
+        authSession.setClientNote(SPID_FLOW_MARKER, "true");
+        try {
+            return super.performLogin(request);
+        } finally {
+            // The user can go back and choose another identity provider within the same
+            // authentication session: its request must not be changed.
+            authSession.removeClientNote(SPID_FLOW_MARKER);
+        }
     }
 
     @Override
