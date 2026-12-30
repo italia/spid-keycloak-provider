@@ -68,7 +68,7 @@ Given SPID requires hundreds of different parameters, to avoid errors it's **str
 ### Upgrading from release 1.0.17 to 24.0.1+
 Provider ID was changed from `spid` to `spid-saml` to account for [hardcoded Keycloak 24.x behavior](https://github.com/keycloak/keycloak/blob/a228b6c7c9ec7a54ee91bb547b42cc4097ae38e2/js/apps/admin-ui/src/identity-providers/add/DetailSettings.tsx#L396). Before upgrading, run this SQL query against the Keycloak database:
 
-    UPDATE IDENTITY_PROVIDER SET PROVIDER_ID="spid-saml" WHERE PROVIDER_ID="spid"
+    UPDATE IDENTITY_PROVIDER SET PROVIDER_ID='spid-saml' WHERE PROVIDER_ID='spid';
 
 ## Build (without docker)
 Requirements:
