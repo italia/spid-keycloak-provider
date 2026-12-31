@@ -90,6 +90,37 @@ class SpidChecksTest {
     }
 
     @Test
+    void verifySpidResponse_shouldPassWhenLevelIsHigherAndComparisonIsExact() throws Exception {
+        assertNull(verifyResponseLevel(AuthnContextComparisonType.EXACT, "SpidL1", "SpidL2"));
+    }
+
+    @Test
+    void verifySpidResponse_shouldPassWhenLevelIsHigherAndComparisonIsMaximum() throws Exception {
+        assertNull(verifyResponseLevel(AuthnContextComparisonType.MAXIMUM, "SpidL2", "SpidL3"));
+    }
+
+    @Test
+    void verifySpidResponse_shouldPassWhenLevelIsLowerAndComparisonIsMaximum() throws Exception {
+        assertNull(verifyResponseLevel(AuthnContextComparisonType.MAXIMUM, "SpidL2", "SpidL1"));
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenLevelIsLowerAndComparisonIsExact() throws Exception {
+        assertEquals(
+            "SpidSamlCheck_nr94",
+            verifyResponseLevel(AuthnContextComparisonType.EXACT, "SpidL2", "SpidL1")
+        );
+    }
+
+    @Test
+    void verifySpidResponse_shouldFailWhenLevelIsLowerAndComparisonIsMinimum() throws Exception {
+        assertEquals(
+            "SpidSamlCheck_nr94",
+            verifyResponseLevel(AuthnContextComparisonType.MINIMUM, "SpidL2", "SpidL1")
+        );
+    }
+
+    @Test
     void verifySpidResponse_shouldFailWhenLevelIsEqualAndComparisonIsBetter() throws Exception {
         assertEquals(
             "SpidSamlCheck_nr95",
