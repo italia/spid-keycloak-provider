@@ -59,7 +59,7 @@ certainly have also to update this provider.
 | 25.x.x | `25.0.1` | |
 | 24.x.x | `24.0.1` | Web UI configuration restored; provider ID changed from `spid` to `spid-saml` (see migration note below) |
 | 23.x.x | `1.0.17` | Web UI configuration not available — use REST API only |
-| 19.x.x | `1.0.16` | |
+| 19.x.x | `1.0.16` | Set the Admin Console Theme to the older `keycloak` one to configure the SPID settings ([keycloak#15344](https://github.com/keycloak/keycloak/issues/15344)) |
 
 ## Configuration
 Given SPID requires hundreds of different parameters, to avoid errors it's **strongly recommended** to use 
@@ -97,29 +97,26 @@ docker run --rm -v $(pwd):/opt/spid-keycloak-provider -w /opt/spid-keycloak-prov
 The output package will be generated under `target/spid-provider.jar`.
 
 ## Deployment
-This provider should be deployed as a module, i.e. copied under
-`{$KEYCLOAK_PATH}/providers/`, with the right permissions.
-Keycloak will take care of loading the module, no restart needed.  
+This provider should be copied under `{$KEYCLOAK_PATH}/providers/`, with the right permissions.
+Then restart Keycloak: providers are only loaded at startup.
 
 Use this command for reference:  
 ```
 mvn clean package && \
-sudo install -C -o keycloak -g keycloak target/spid-provider.jar /opt/keycloak/standalone/deployments/
+sudo install -C -o keycloak -g keycloak target/spid-provider.jar /opt/keycloak/providers/
 ```
+
+If you start Keycloak with `start --optimized`, run `bin/kc.sh build` with your build options before 
+restarting it: Keycloak needs a new build each time a package is added or replaced.
 
 If successful you will find a new provider type called `SPID` in the
 `Add Provider` drop down list in the Identity Provider configuration screen.
 
 ## Upgrading from previous versions
-Upgrades are usually seamless, just repeat the deployment command.  
+Upgrades are usually seamless, just repeat the deployment steps above.  
 Then restart Keycloak and it will reload the resources from the packages. Make sure you also clear 
 your browser caches or use incognito mode when verifying the correct deployment.
 After the first reload you can turn back on the caches and restart Keycloak again.
-
-If you are upgrading to Keycloak v19.x and later, please keep in mind that Keycloak switched the admin console 
-to the new "keycloak.v2" theme. This plugin is not yet compatible with the new Admin console theme, 
-so you'll have to switch the Admin Console Theme to the older "keycloak" one in order to configure
-the SPID-related settings. This issue is tracked at https://github.com/keycloak/keycloak/issues/15344.
 
 ## Open issues and limitations
 Please read the appropriate page on the project wiki 
