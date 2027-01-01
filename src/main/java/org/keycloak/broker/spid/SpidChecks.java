@@ -444,22 +444,14 @@ public class SpidChecks {
         }
 
         // 94-96: AuthContextClassRef element set to wrong SPID level
-        if (config.getAuthnContextComparisonType().equals(AuthnContextComparisonType.EXACT)) {
-            if (spidLevelResponse != spidLevelRequest) {
-                return getSpidLevelAssertion(spidLevelResponse);
-            }
-        } else if (config.getAuthnContextComparisonType().equals(AuthnContextComparisonType.MINIMUM)) {
-            if (spidLevelResponse < spidLevelRequest) {
-                return getSpidLevelAssertion(spidLevelResponse);
-            }
-        } else if (config.getAuthnContextComparisonType().equals(AuthnContextComparisonType.MAXIMUM)) {
-            if (spidLevelResponse > spidLevelRequest) {
-                return getSpidLevelAssertion(spidLevelResponse);
-            }
-        } else if (config.getAuthnContextComparisonType().equals(AuthnContextComparisonType.BETTER)) {
-            if (spidLevelResponse <= spidLevelRequest) {
-                return getSpidLevelAssertion(spidLevelResponse);
-            }
+        // The SPID technical rules let the IdP use a level higher than the requested one whatever the
+        // Comparison is, and this must not make the request fail: only equal or lower levels are checked
+        AuthnContextComparisonType comparison = config.getAuthnContextComparisonType();
+        if (spidLevelResponse == spidLevelRequest && comparison.equals(AuthnContextComparisonType.BETTER)) {
+            return getSpidLevelAssertion(spidLevelResponse);
+        }
+        if (spidLevelResponse < spidLevelRequest && !comparison.equals(AuthnContextComparisonType.MAXIMUM)) {
+            return getSpidLevelAssertion(spidLevelResponse);
         }
 
         String grantedAttributeAuthorityValidationError = validateGrantedAttributeAuthority(documentElement);
